@@ -1,14 +1,23 @@
-import sqlite3
+"""Explicit, idempotent sample data loader (never invoked automatically on startup)."""
+from __future__ import annotations
 
-def preload():
-    conn = sqlite3.connect('sample_data.db')
-    cursor = conn.cursor()
+from pathlib import Path
 
-    customers = [("Raj Sharma", "9876543210", "raj@example.com")]
-    products = [("Laptop", 45000, "Electronics"), ("Mouse", 800, "Accessories")]
+from app.config import AppPaths
+from app.database.connection import DatabaseManager
+from app.database.migrations import ensure_migrated
+from app.services.backup_service import seed_demo_data
 
-    cursor.executemany("INSERT INTO Customers (name, contact, email) VALUES (?, ?, ?)", customers)
-    cursor.executemany("INSERT INTO Products (name, price, category) VALUES (?, ?, ?)", products)
 
-    conn.commit()
-    conn.close()
+def preload(db_path: str | Path | None = None) -> tuple[int, int]:
+    """Seed sample demo customers and products once when explicitly requested."""
+    paths = AppPaths.resolve(db_path=db_path)
+    paths.ensure_directories()
+    db = DatabaseManager(paths.db_path)
+    ensure_migrated(db, backups_dir=paths.backups_dir)
+    return seed_demo_data(db)
+
+
+if __name__ == "__main__":
+    customers_added, products_added = preload()
+    print(f"Seeded {customers_added} customer(s) and {products_added} product(s).")

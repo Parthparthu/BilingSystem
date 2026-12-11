@@ -1,44 +1,17 @@
-import sqlite3
+"""Compatibility facade for database initialization and migration."""
+from __future__ import annotations
 
-def init_db():
-    conn = sqlite3.connect('sample_data.db')
-    cursor = conn.cursor()
+from pathlib import Path
 
-    cursor.execute('''
-    CREATE TABLE IF NOT EXISTS Customers (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        name TEXT NOT NULL,
-        contact TEXT NOT NULL,
-        email TEXT
-    )''')
+from app.config import AppPaths
+from app.database.connection import DatabaseManager
+from app.database.migrations import ensure_migrated
 
-    cursor.execute('''
-    CREATE TABLE IF NOT EXISTS Products (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        name TEXT NOT NULL,
-        price REAL NOT NULL,
-        category TEXT
-    )''')
 
-    cursor.execute('''
-    CREATE TABLE IF NOT EXISTS Bills (
-        bill_id INTEGER PRIMARY KEY AUTOINCREMENT,
-        customer_id INTEGER,
-        date TEXT,
-        total_amount REAL,
-        status TEXT,
-        FOREIGN KEY (customer_id) REFERENCES Customers(id)
-    )''')
-
-    cursor.execute('''
-    CREATE TABLE IF NOT EXISTS Payments (
-        payment_id INTEGER PRIMARY KEY AUTOINCREMENT,
-        bill_id INTEGER,
-        amount REAL,
-        payment_date TEXT,
-        method TEXT,
-        FOREIGN KEY (bill_id) REFERENCES Bills(bill_id)
-    )''')
-
-    conn.commit()
-    conn.close()
+def init_db(db_path: str | Path | None = None) -> DatabaseManager:
+    """Initialize or migrate the database at db_path (or the app-data default)."""
+    paths = AppPaths.resolve(db_path=db_path)
+    paths.ensure_directories()
+    db = DatabaseManager(paths.db_path)
+    ensure_migrated(db, backups_dir=paths.backups_dir)
+    return db

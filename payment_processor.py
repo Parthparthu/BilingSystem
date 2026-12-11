@@ -1,16 +1,23 @@
-import sqlite3
-from datetime import datetime
+"""Compatibility facade delegating payment recording to PaymentService."""
+from __future__ import annotations
 
-def record_payment(bill_id, amount, method):
-    conn = sqlite3.connect('sample_data.db')
-    cursor = conn.cursor()
+from pathlib import Path
 
-    try:
-        cursor.execute('INSERT INTO Payments (bill_id, amount, payment_date, method) VALUES (?, ?, ?, ?)',
-                       (bill_id, amount, datetime.now().strftime("%Y-%m-%d %H:%M"), method))
-        cursor.execute('UPDATE Bills SET status = "Paid" WHERE bill_id = ?', (bill_id,))
-        conn.commit()
-    except Exception as e:
-        print("Error in payment:", e)
-    finally:
-        conn.close()
+from app.config import AppPaths
+from app.database.connection import DatabaseManager
+from app.database.migrations import ensure_migrated
+from app.models import Invoice, Payment
+from app.services.payment_service import PaymentService
+
+
+def record_payment(
+    bill_id: int,
+    amount: object,
+    method: str,
+    db_path: str | Path | None = None,
+) -> tuple[Payment, Invoice]:
+    """Record a validated payment transactionally via PaymentService."""
+    paths = AppPaths.resolve(db_path=db_path)
+    db = DatabaseManager(paths.db_path)
+    ensure_migrated(db, backups_dir=paths.backups_dir)
+    return PaymentService(db).record_payment(invoice_id=bill_id, amount=amount, method=method)

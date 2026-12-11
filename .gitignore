@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.gravitas/
+invoices/
+backups/
+logs/
+*.log
+.venv/
+venv/
+dist/
+build/
+*.spec
